@@ -1,0 +1,8 @@
+./sdk/wheels/pandora_runtime-1.2.0-py3-none-linux_aarch64.whl
+./sdk
+huggingface_hub>=1.0,<2
+opencv-python-headless>=4.8
+pillow>=10.0
+fastapi>=0.110
+uvicorn>=0.27
+python-multipart>=0.0.9

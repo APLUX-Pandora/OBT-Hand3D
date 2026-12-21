@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OBT-Hand3D — GStreamer RTSP Web Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  h1 { margin: 0 0 8px; font-size: 24px; }
+  .card { background: #1e293b; border-radius: 10px; padding: 18px; margin-top: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  button, select { background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  button.primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
+  code { background: #0f172a; padding: 4px 8px; border-radius: 4px; color: #38bdf8; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+  .stat { background: #0f172a; padding: 12px; border-radius: 8px; }
+  .stat span { display: block; font-size: 12px; color: #94a3b8; }
+  .stat strong { font-size: 20px; color: #38bdf8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OBT-Hand3D — GStreamer RTSP Web Demo</h1>
+  <div class="card">
+    <div class="row">
+      <label>Side (live):
+        <select id="side" onchange="setSide()">
+          <option value="right">right</option>
+          <option value="left">left</option>
+        </select>
+      </label>
+      <label>Interval (live):
+        <select id="interval" onchange="setIntervalValue()">
+          <option value="0">0 (every frame)</option>
+          <option value="1">1 (skip 1)</option>
+          <option value="2">2 (skip 2)</option>
+        </select>
+      </label>
+      <button class="primary" onclick="post('/api/start')">Start RTSP</button>
+      <button onclick="post('/api/stop')">Stop</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Status</span><strong id="state">—</strong></div>
+      <div class="stat"><span>NPU Latency</span><strong id="npu">—</strong></div>
+      <div class="stat"><span>Stream FPS</span><strong id="fps">—</strong></div>
+      <div class="stat"><span>Hands</span><strong id="hands">—</strong></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Watch on your computer</h3>
+    <p>RTSP URL: <code id="rtspUrl">—</code></p>
+    <p>Open with ffplay: <code id="ffplayCmd">—</code></p>
+    <p>Or open the URL in VLC (<strong>Media &rsaquo; Open Network Stream</strong>).</p>
+    <p style="color:#94a3b8;font-size:13px" id="hwInfo"></p>
+  </div>
+</div>
+<script>
+async function refresh() {
+  const res = await fetch('/api/status');
+  const d = await res.json();
+  document.getElementById('state').textContent = d.running ? 'SERVING' : 'STOPPED';
+  document.getElementById('npu').textContent = d.last_inference_ms.toFixed(2) + ' ms';
+  document.getElementById('fps').textContent = d.fps.toFixed(1);
+  document.getElementById('hands').textContent = d.num_hands;
+  document.getElementById('side').value = d.side;
+  document.getElementById('interval').value = String(d.interval);
+  document.getElementById('rtspUrl').textContent = d.rtsp_url;
+  document.getElementById('ffplayCmd').textContent = 'ffplay -rtsp_transport tcp ' + d.rtsp_url;
+  document.getElementById('hwInfo').textContent = `Hardware stack: decoder=${d.decoder}, encoder=${d.encoder}, mode=${d.mode}, interval=${d.interval}`;
+}
+async function post(url, body = {}) {
+  await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+  refresh();
+}
+function setSide() {
+  post('/api/side', { side: document.getElementById('side').value });
+}
+function setIntervalValue() {
+  post('/api/interval', { interval: Number(document.getElementById('interval').value) });
+}
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

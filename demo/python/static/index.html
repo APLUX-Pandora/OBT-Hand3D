@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OBT-Hand3D — Python SDK Web Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 8px; font-size: 24px; }
+  .sub { color: #94a3b8; margin-bottom: 20px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #1e293b; padding: 16px; border-radius: 10px; margin-bottom: 20px; }
+  select, input[type=file], button { background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 8px 12px; font-size: 14px; }
+  button { background: #2563eb; border-color: #3b82f6; cursor: pointer; font-weight: 600; }
+  button:hover { background: #1d4ed8; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card { background: #1e293b; border-radius: 10px; padding: 16px; }
+  img { max-width: 100%; border-radius: 8px; background: #020617; display: block; }
+  .metrics { display: flex; gap: 16px; margin-bottom: 12px; font-size: 14px; }
+  .metric { background: #0f172a; padding: 8px 12px; border-radius: 6px; }
+  .metric strong { color: #38bdf8; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #334155; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OBT-Hand3D — Single-Image Web Demo</h1>
+  <div class="sub" id="status">Loading model info...</div>
+  <div class="bar">
+    <label>Sample: <select id="sample"></select></label>
+    <label>Or upload: <input type="file" id="file" accept="image/*"></label>
+    <label>Side:
+      <select id="side">
+        <option value="right">right</option>
+        <option value="left">left</option>
+      </select>
+    </label>
+    <label>Mode:
+      <select id="mode">
+        <option value="single">Pure single-hand (bbox=None)</option>
+        <option value="pose_chain">Chained YOLOv8s-Pose (w8a8)</option>
+      </select>
+    </label>
+    <button id="runBtn">Estimate 3D Hand</button>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <div class="metrics">
+        <div class="metric">NPU: <strong id="npuMs">—</strong> ms</div>
+        <div class="metric">E2E: <strong id="e2eMs">—</strong> ms</div>
+        <div class="metric">Hands: <strong id="handCount">—</strong></div>
+      </div>
+      <img id="preview" alt="Overlay output">
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">21-Joint 2D / 3D Coordinates (wrist-relative mm)</h3>
+      <div style="max-height:460px;overflow:auto">
+        <table>
+          <thead><tr><th>Joint</th><th>2D (px)</th><th>3D X/Y/Z (mm)</th><th>Score</th></tr></thead>
+          <tbody id="jointsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+async function init() {
+  const res = await fetch('/api/status');
+  const data = await res.json();
+  document.getElementById('status').textContent =
+    `${data.model} (${data.precision} @ ${data.target}) · ${data.input_size[0]}x${data.input_size[1]} · ${data.num_joints} joints`;
+  const sel = document.getElementById('sample');
+  for (const s of data.samples) {
+    const opt = document.createElement('option');
+    opt.value = s; opt.textContent = s;
+    sel.appendChild(opt);
+  }
+  if (!data.pose_chain_available) {
+    document.querySelector('#mode option[value="pose_chain"]').disabled = true;
+  }
+  if (data.samples.length > 0) runEstimate();
+}
+
+async function runEstimate() {
+  const fd = new FormData();
+  const fileEl = document.getElementById('file');
+  if (fileEl.files.length > 0) {
+    fd.append('file', fileEl.files[0]);
+  } else {
+    fd.append('sample', document.getElementById('sample').value);
+  }
+  fd.append('side', document.getElementById('side').value);
+  fd.append('mode', document.getElementById('mode').value);
+
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/estimate', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) { alert(data.detail || 'Inference failed'); return; }
+    document.getElementById('npuMs').textContent = data.inference_ms.toFixed(2);
+    document.getElementById('e2eMs').textContent = data.e2e_ms.toFixed(2);
+    document.getElementById('handCount').textContent = data.num_hands;
+    document.getElementById('preview').src = 'data:image/jpeg;base64,' + data.image_b64;
+    const tbody = document.getElementById('jointsBody');
+    tbody.innerHTML = '';
+    for (const hand of data.hands) {
+      for (const j of hand.joints) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${hand.side}: ${j.name}</td><td>(${j.x2d}, ${j.y2d})</td><td>(${j.x3d_mm}, ${j.y3d_mm}, ${j.z3d_mm})</td><td>${j.score}</td>`;
+        tbody.appendChild(tr);
+      }
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('runBtn').addEventListener('click', runEstimate);
+init();
+</script>
+</body>
+</html>

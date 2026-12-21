@@ -1,0 +1,64 @@
+Pandora OBT-Hand3D Demo
+Copyright (c) APLUX
+
+This product includes or is adapted from the following components and third-party libraries:
+
+1. open-body-tracker (obt-hand-v0.5.2-small)
+   Upstream: https://github.com/yuru-lab/open-body-tracker
+   License: Apache License 2.0 (see LICENSES/Apache-2.0.txt)
+   Note: Pretrained weights were trained by the upstream authors on public
+   hand-pose datasets; this repository does not contain training datasets
+   and upstream dataset terms apply.
+
+2. OpenSSL
+   Upstream: https://www.openssl.org/
+   License: Apache License 2.0 (see LICENSES/Apache-2.0.txt)
+   Note: Statically linked into libpandora_obt_hand3d.so for in-memory AIDEM
+   package decryption and integrity verification.
+
+3. nlohmann/json (JSON for Modern C++)
+   Upstream: https://github.com/nlohmann/json
+   Copyright (c) 2013-2022 Niels Lohmann
+   License: MIT License (see LICENSES/MIT.txt)
+   Note: Header-only JSON library compiled into libpandora_obt_hand3d.so.
+
+4. Pandora SDK and GStreamer components (APLUX)
+   - sdk/lib/libpandora_obt_hand3d.so (Pandora OBT-Hand3D native inference library)
+   - gstreamer/plugins/libgstpandorahand3d.so (Pandora OBT-Hand3D GStreamer v2 plugin)
+   - gstreamer/plugins/libgstpandoraoverlay.so (pandora-gstreamer overlay plugin, Apache-2.0)
+   - sdk/wheels/pandora_runtime-1.2.0-py3-none-linux_aarch64.whl (pandora-runtime, Apache-2.0)
+   - gstreamer/basics/ (pandora-gstreamer basics templates, Apache-2.0)
+   License: Apache License 2.0 (see LICENSES/Apache-2.0.txt) and Pandora Model SDK Agreement
+   (see LICENSES/Pandora-Model-SDK.en.txt).
+
+5. Qualcomm AI Engine Direct (QNN) Runtime Libraries (redistributed runtime binaries)
+   Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+   Bundled under sdk/lib/qnn248/:
+   - host/libQnnHtp.so
+   - host/libQnnHtpNetRunExtensions.so
+   - host/libQnnSystem.so
+   - host/libQnnHtpV68Stub.so
+   - host/libQnnHtpV73Stub.so
+   - host/libQnnHtpV75Stub.so
+   - host/libQnnHtpV81Stub.so
+   - dsp/v68/libQnnHtpV68Skel.so
+   - dsp/v73/libQnnHtpV73Skel.so
+   - dsp/v75/libQnnHtpV75Skel.so
+   - dsp/v81/libQnnHtpV81Skel.so
+   License: Qualcomm Proprietary Runtime Redistribution Terms.
+
+6. Bundled sample assets
+   - examples/assets/hand_right.jpg
+   - examples/assets/person_hands.jpg
+   - samples/videos/hand_demo.mp4
+   Author: APLUX
+   License: Apache License 2.0 (see LICENSES/Apache-2.0.txt)
+
+7. Python runtime dependencies (installed via pip from PyPI, not bundled in this repository)
+   - numpy (BSD-3-Clause)
+   - huggingface_hub (Apache-2.0)
+   - opencv-python-headless (Apache-2.0)
+   - pillow (HPND / MIT-CMU)
+   - fastapi (MIT)
+   - uvicorn (BSD-3-Clause)
+   - python-multipart (Apache-2.0)

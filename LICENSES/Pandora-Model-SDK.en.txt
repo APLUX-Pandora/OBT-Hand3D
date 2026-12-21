@@ -1,0 +1,23 @@
+APLUX Pandora Model SDK & Adaptation License
+
+Copyright (c) APLUX. All rights reserved.
+
+This license governs the Pandora SDK wrappers, runtime integration glue,
+encrypted model adaptation packages (AIDEM), GStreamer plugin wrappers,
+and Web Demo applications authored by APLUX, to the extent APLUX is
+entitled to license them.
+
+Third-party models, weights, libraries, and sample assets remain governed
+by their respective upstream licenses as listed in NOTICE and LICENSES/.
+
+1. Permitted Use
+   You may use the delivered SDK, scripts, and encrypted model packages on
+   authorized Aidlux LMS devices for evaluation, development, and
+   application integration in accordance with your Aidlux LMS license.
+
+2. Restrictions
+   You may not reverse engineer, extract, or redistribute decrypted model
+   weights, nor bypass Aidlux LMS authorization checks.
+
+3. Disclaimer
+   Provided "AS IS", without warranty of any kind, express or implied.
