@@ -8,13 +8,63 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static gchar *detect_decoder_from_profile(void) {
+    gchar *profile = NULL;
+    gchar *exe = g_file_read_link("/proc/self/exe", NULL);
+    if (exe) {
+        gchar *dir = g_path_get_dirname(exe);
+        gchar *cand = g_build_filename(dir, "..", "..", "basics", "profile.sh", NULL);
+        if (g_file_test(cand, G_FILE_TEST_EXISTS)) {
+            profile = cand;
+        } else {
+            g_free(cand);
+        }
+        g_free(dir);
+        g_free(exe);
+    }
+    if (!profile && g_file_test("gstreamer/basics/profile.sh", G_FILE_TEST_EXISTS)) {
+        profile = g_strdup("gstreamer/basics/profile.sh");
+    }
+    if (!profile) {
+        return NULL;
+    }
+
+    gchar *argv[] = {
+        "bash", "-c",
+        "source \"$1\" >/dev/null 2>&1 && printf '%s' \"$H264_DEC\"",
+        "_", profile, NULL
+    };
+    gchar *stdout_buf = NULL;
+    gint exit_status = 0;
+    gboolean ok = g_spawn_sync(
+        NULL, argv, NULL,
+        G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL,
+        NULL, NULL, &stdout_buf, NULL, &exit_status, NULL);
+    g_free(profile);
+    if (!ok || exit_status != 0 || !stdout_buf) {
+        g_free(stdout_buf);
+        return NULL;
+    }
+    g_strstrip(stdout_buf);
+    if (stdout_buf[0] == '\0') {
+        g_free(stdout_buf);
+        return NULL;
+    }
+    return stdout_buf;
+}
+
 int main(int argc, char **argv) {
     gst_init(&argc, &argv);
     const char *video = (argc > 1) ? argv[1] : "samples/videos/hand_demo.mp4";
     const char *model = (argc > 2) ? argv[2] : "models";
     const char *prec  = (argc > 3) ? argv[3] : "w8a16";
-    const char *dec   = getenv("H264_DEC");
-    if (!dec || dec[0] == '\0') dec = "decodebin";
+    const char *env_dec = getenv("H264_DEC");
+    gchar *profile_dec = NULL;
+    const char *dec = (env_dec && env_dec[0] != '\0') ? env_dec : NULL;
+    if (!dec) {
+        profile_dec = detect_decoder_from_profile();
+        dec = profile_dec ? profile_dec : "decodebin";
+    }
 
     gchar *desc = g_strdup_printf(
         "filesrc location=\"%s\" ! qtdemux ! h264parse ! %s ! "
@@ -22,6 +72,7 @@ int main(int argc, char **argv) {
         "pandorahand3dinfer model=\"%s\" precision=%s ! queue ! "
         "pandorahand3dpost attach-meta=true post-messages=true ! fakesink sync=false",
         video, dec, model, prec);
+    g_free(profile_dec);
 
     GError *err = NULL;
     GstElement *pipe = gst_parse_launch(desc, &err);

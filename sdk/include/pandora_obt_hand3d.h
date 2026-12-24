@@ -14,6 +14,7 @@ extern "C" {
 #define PHAND3D_VERSION "1.0.0"
 
 #define PHAND3D_NUM_JOINTS 21u
+#define PHAND3D_MAX_BATCH 32u
 
 typedef struct phand3d_model phand3d_model_t;
 
@@ -97,6 +98,16 @@ PHAND3D_API int phand3d_estimate(phand3d_model_t *model, const phand3d_image_t *
 PHAND3D_API int phand3d_estimate_batch(phand3d_model_t *model, const phand3d_image_t *image,
                                        const phand3d_bbox_t *bboxes, const phand3d_side_t *sides,
                                        size_t count, phand3d_hand3d_t *out_hands);
+
+/* Estimate 2D+3D hand keypoints across multiple independent images/crops in one batch.
+ * bboxes may be NULL (uses each full image); sides may be NULL (defaults to PHAND3D_SIDE_RIGHT).
+ * Counts exceeding PHAND3D_MAX_BATCH are chunked automatically. */
+PHAND3D_API int phand3d_estimate_images_batch(phand3d_model_t *model,
+                                              const phand3d_image_t *images,
+                                              const phand3d_bbox_t *bboxes,
+                                              const phand3d_side_t *sides,
+                                              size_t count,
+                                              phand3d_hand3d_t *out_hands);
 
 PHAND3D_API void phand3d_close(phand3d_model_t *model);
 

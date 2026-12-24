@@ -15,6 +15,7 @@ from ._runtime import Runtime
 from ._runtime import load_library as _load_runtime_library
 
 PHAND3D_NUM_JOINTS = 21
+PHAND3D_MAX_BATCH = 32
 PHAND3D_FORMAT_RGB = 0
 PHAND3D_FORMAT_BGR = 1
 PHAND3D_FORMAT_NV12 = 2
@@ -147,6 +148,15 @@ def _configure_lib(lib: ctypes.CDLL) -> None:
         ctypes.POINTER(_Phand3dHand3d),
     ]
     lib.phand3d_estimate_batch.restype = ctypes.c_int
+    lib.phand3d_estimate_images_batch.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(_Phand3dImage),
+        ctypes.POINTER(_Phand3dBbox),
+        ctypes.POINTER(ctypes.c_int),
+        ctypes.c_size_t,
+        ctypes.POINTER(_Phand3dHand3d),
+    ]
+    lib.phand3d_estimate_images_batch.restype = ctypes.c_int
     lib.phand3d_close.argtypes = [ctypes.c_void_p]
     lib.phand3d_close.restype = None
 
@@ -404,6 +414,60 @@ class Hand3DModel:
         if rc != 0:
             err = (self._lib.phand3d_last_error() or b"").decode("utf-8", errors="replace")
             raise Hand3DError(f"phand3d_estimate_batch failed ({rc}): {err}")
+        total_ms = float(self._lib.phand3d_last_inference_ms())
+        per_ms = total_ms / n
+        return [_from_c_result(c_outs[i], per_ms) for i in range(n)]
+
+    def estimate_images_batch(
+        self,
+        images: Sequence[np.ndarray],
+        bboxes: Sequence[Sequence[float] | None] | None = None,
+        sides: Sequence[str | int] | None = None,
+        color_format: str = "bgr",
+    ) -> list[Hand3DResult]:
+        self._require_open()
+        n = len(images)
+        if bboxes is not None and len(bboxes) != n:
+            raise ValueError("bboxes and images must have the same length")
+        if sides is not None and len(sides) != n:
+            raise ValueError("sides and images must have the same length")
+        if n == 0:
+            return []
+
+        c_img_list: list[_Phand3dImage] = []
+        keep_bufs: list[np.ndarray] = []
+        for img in images:
+            c_img, keep = _to_c_image(img, color_format=color_format)
+            c_img_list.append(c_img)
+            keep_bufs.append(keep)
+        c_images = (_Phand3dImage * n)(*c_img_list)
+
+        c_bboxes = None
+        if bboxes is not None:
+            has_none = any(b is None for b in bboxes)
+            has_box = any(b is not None for b in bboxes)
+            if has_none and has_box:
+                raise ValueError("bboxes must be all None or all 4-element (x1, y1, x2, y2) boxes")
+            if has_box:
+                c_bboxes = (_Phand3dBbox * n)(*[_validate_bbox(b) for b in bboxes])  # type: ignore[arg-type]
+
+        c_sides = None
+        if sides is not None:
+            c_sides = (ctypes.c_int * n)(*[_parse_side(s) for s in sides])
+
+        c_outs = (_Phand3dHand3d * n)()
+        rc = self._lib.phand3d_estimate_images_batch(
+            self._handle,
+            c_images,
+            c_bboxes,
+            c_sides,
+            n,
+            c_outs,
+        )
+        del keep_bufs
+        if rc != 0:
+            err = (self._lib.phand3d_last_error() or b"").decode("utf-8", errors="replace")
+            raise Hand3DError(f"phand3d_estimate_images_batch failed ({rc}): {err}")
         total_ms = float(self._lib.phand3d_last_inference_ms())
         per_ms = total_ms / n
         return [_from_c_result(c_outs[i], per_ms) for i in range(n)]

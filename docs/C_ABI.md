@@ -16,7 +16,7 @@ cc -std=c99 -I sdk/include your_app.c -L sdk/lib -L"$runtime_dir" -Wl,--no-as-ne
 ## Lifecycle
 
 ```text
-[pandora_runtime_create_v6] -> phand3d_open -> phand3d_model_info -> phand3d_estimate / phand3d_estimate_batch ... -> phand3d_close -> [pandora_runtime_destroy]
+[pandora_runtime_create_v6] -> phand3d_open -> phand3d_model_info -> phand3d_estimate / phand3d_estimate_batch / phand3d_estimate_images_batch ... -> phand3d_close -> [pandora_runtime_destroy]
 ```
 
 Passing `NULL` as `runtime` to `phand3d_open` creates and owns a default Runtime automatically. If `phand3d_open` fails, `*out` is set to `NULL` and no `phand3d_close` is needed.
@@ -32,7 +32,8 @@ Passing `NULL` as `runtime` to `phand3d_open` creates and owns a default Runtime
 | `phand3d_open(model_dir, precision, runtime, out)` | Load encrypted model for the detected SoC | `PHAND3D_OK` or error code |
 | `phand3d_model_info(model, info)` | Fill `phand3d_model_info_t` with model metadata | `PHAND3D_OK` or error code |
 | `phand3d_estimate(model, image, bbox, side, out_hand)` | Estimate 2D+3D hand keypoints (`bbox == NULL` uses full image) | `PHAND3D_OK` or error code |
-| `phand3d_estimate_batch(model, image, bboxes, sides, count, out_hands)` | Estimate 2D+3D hand keypoints for `count` hands in one image | `PHAND3D_OK` or error code |
+| `phand3d_estimate_batch(model, image, bboxes, sides, count, out_hands)` | Estimate 2D+3D hand keypoints for `count` hands in one image (batched up to `PHAND3D_MAX_BATCH = 32` per NPU call) | `PHAND3D_OK` or error code |
+| `phand3d_estimate_images_batch(model, images, bboxes, sides, count, out_hands)` | Estimate 2D+3D hand keypoints across `count` independent images/crops (auto-chunked by `PHAND3D_MAX_BATCH = 32`) | `PHAND3D_OK` or error code |
 | `phand3d_close(model)` | Release model resources (`NULL` safe) | `void` |
 
 ## Error codes
@@ -48,7 +49,7 @@ Passing `NULL` as `runtime` to `phand3d_open` creates and owns a default Runtime
 
 ## Threads and ownership
 
-- Input buffers (`phand3d_image_t.data`, `uv`) are borrowed only for the duration of `phand3d_estimate` / `phand3d_estimate_batch`.
+- Input buffers (`phand3d_image_t.data`, `uv`) are borrowed only for the duration of `phand3d_estimate` / `phand3d_estimate_batch` / `phand3d_estimate_images_batch`.
 - Output structs (`phand3d_hand3d_t`) are caller-allocated and self-contained.
 - String pointers returned by `phand3d_model_info` remain valid until `phand3d_close(model)`.
 - Concurrent calls on the same `phand3d_model_t *` are serialized internally by a mutex; `phand3d_close` must be called only after all in-flight calls return.
